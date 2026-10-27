@@ -6,7 +6,13 @@ Description=Osmium Sound — Qt on-screen interface (DRM/KMS, eglfs)
 # hifi-display-mode.sh (which enables one and disables the other); Conflicts
 # here is the safety net for if both ever ended up active.
 Conflicts=lightdm.service
-After=hifi-api.service hifi-vumeter.service
+# Only hifi-api is a real dependency of the interface (the UI calls its HTTP API,
+# and hifi-api sits on network.target, which is reached early). Deliberately NOT
+# ordered after hifi-vumeter: that chains the UI behind vumeter → squeezelite →
+# network-online.target (~7s of NM-wait-online), pushing first paint to ~@30s for
+# no reason. The VU WebSocket client (VuMeter, native-ui-qt) auto-reconnects every
+# 3s, so a late vumeter daemon is picked up on its own without blocking boot.
+After=hifi-api.service
 # The boot splash is handed over the way the display managers do it: this
 # unit keeps plymouth-quit.service out (Conflicts) and quits Plymouth itself,
 # just before starting, with --retain-splash, so the last frame of the splash
