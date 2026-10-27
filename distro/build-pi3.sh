@@ -164,6 +164,16 @@ log "overlaying config/includes.chroot"
 # bits are reasserted below (same as hook 0300 / build-image.sh §6).
 tar -C "$CONFIG/includes.chroot" -cf - . | tar -C "$CH" -xf -
 
+# Ship the U-Boot script SOURCE into the rootfs so the RAUC slot-post-install hook
+# can regenerate /boot/firmware/boot.scr on every OTA. boot.scr lives on the shared
+# FAT partition and is NOT part of a slot, so without this a boot.cmd/cmdline change
+# (e.g. the Plymouth fix) reaches a device only via a full .img reflash, never over
+# the air. Single source of truth: distro/uboot/boot.cmd (the same file
+# build-image-pi3.sh compiles onto the FAT at image-assembly time). The hook mkimage's
+# it in place; /usr/local/share/hifi-ab/ already holds the A/B helper files.
+log "shipping U-Boot boot.cmd → /usr/local/share/hifi-ab (for boot.scr-over-OTA)"
+install -Dm0644 "$SCRIPT_DIR/uboot/boot.cmd" "$CH/usr/local/share/hifi-ab/boot.cmd"
+
 # The Python daemons live at the repo root (single source of truth, where the
 # player-only edits are made) and are injected into /usr/local/bin here, exactly
 # as the x86 build-distro.sh does into includes.chroot. Without this the units

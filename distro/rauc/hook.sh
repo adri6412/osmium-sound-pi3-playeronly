@@ -69,6 +69,28 @@ slot-post-install)
                 # kernels, so a rollback to the other slot still boots with it.
                 _dtb="$mnt/usr/lib/linux-image-$kver/broadcom/bcm2837-rpi-3-b.dtb"
                 [ -f "$_dtb" ] && install -m 0644 "$_dtb" "$fw/bcm2837-rpi-3-b.dtb"
+                # Regenerate the U-Boot A/B selector (boot.scr) from the slot's
+                # boot.cmd so a cmdline/boot change propagates over OTA, not only on
+                # a full reflash. boot.scr is on the SHARED FAT and belongs to no
+                # slot, so it is replaced ATOMICALLY (temp + rename) and only when
+                # mkimage succeeds with a non-empty output; on any failure the old
+                # boot.scr is left intact (both slots keep booting). This is the
+                # U-Boot *script* (the Pi analogue of the per-slot grub.cfg), not the
+                # u-boot.bin bootloader binary. An older slot without boot.cmd shipped,
+                # or a box without mkimage, simply skips this (no-op). Non-fatal.
+                _bc="$mnt/usr/local/share/hifi-ab/boot.cmd"
+                if [ -f "$_bc" ] && command -v mkimage >/dev/null 2>&1; then
+                    if mkimage -A arm64 -O linux -T script -C none -n "Osmium A/B" \
+                           -d "$_bc" "$fw/.boot.scr.new" >/dev/null 2>&1 \
+                       && [ -s "$fw/.boot.scr.new" ]; then
+                        cp -f "$fw/boot.scr" "$fw/boot.scr.bak" 2>/dev/null || true
+                        mv -f "$fw/.boot.scr.new" "$fw/boot.scr" \
+                            || echo "post-install: boot.scr replace failed (kept old)" >&2
+                    else
+                        rm -f "$fw/.boot.scr.new" 2>/dev/null || true
+                        echo "post-install: boot.scr regen skipped (mkimage failed)" >&2
+                    fi
+                fi
             else
                 echo "post-install: no kernel/initrd in the new slot" >&2
                 rc=1
